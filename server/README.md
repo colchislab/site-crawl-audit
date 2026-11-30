@@ -16,3 +16,5 @@ Settings live in `/etc/crawl-audit.env` (page limit, daily limits, allowed page 
 
 API: `POST /crawl-api/audit {"domain"}`, `GET /crawl-api/audit/<id>`, `GET /crawl-api/audit/<id>/report.md`,
 `POST /crawl-api/audit/<id>/email {"email","consent":true}`, `GET /crawl-api/health`.
+
+`wordpress-page.html` is the page we run on colchislab.com (one WordPress Custom HTML block; `%%W3F_KEY%%` is a Web3Forms key for the lead notice).

@@ -1,0 +1,166 @@
+<!-- wp:html -->
+<!-- Colchis Lab: Full Site Crawl Audit v2 (automatic). One Custom HTML block; the snippet handles the template. API: check.colchislab.com/crawl-api -->
+<section class="page-hero"><div class="wrap"><nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span>/</span><a href="/audit/">Website audits</a><span>/</span><span aria-current="page">Full site crawl audit</span></nav><p class="eyebrow"><b>//</b> Free tool</p><h1 class="h1">Full site crawl audit</h1><p class="lead">Our other audits check one page. This one crawls your whole site, up to 500 pages, compares it with your sitemap and tells you what to fix first, in plain English. Takes 2–5 minutes. Free, no sign-up.</p></div></section>
+
+<section class="section" id="run"><div class="wrap">
+<div class="fsa" id="fsa">
+<style>
+.fsa{--f-bg:var(--bg,#f6f4f2);--f-surface:var(--surface,#fff);--f-text:var(--text,#1d1c1c);--f-muted:var(--muted,#6b6461);--f-line:var(--line,#ddd6d2);--f-accent:var(--accent,#b87333);--f-good:#2f9e75;--f-warn:#d0703f;--f-mono:ui-monospace,"SFMono-Regular",Consolas,monospace;color:var(--f-text);display:flex;flex-direction:column;gap:20px}
+.fsa *{box-sizing:border-box}
+.fsa .g{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:860px){.fsa .g{grid-template-columns:1fr}}
+.fsa .p{background:var(--f-surface);border:1px solid var(--f-line);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.fsa h2,.fsa h3{margin:0}.fsa h3{font-size:1.1rem}
+.fsa .hint{color:var(--f-muted);font-size:.85rem;margin:0}
+.fsa form{display:flex;flex-direction:column;gap:12px;position:relative;margin:0}
+.fsa .f{display:flex;flex-direction:column;gap:4px}
+.fsa .f label{font-size:.85rem;color:var(--f-muted)}
+.fsa input[type=url],.fsa input[type=email],.fsa input[type=text]{font:inherit;color:var(--f-text);background:var(--f-bg);border:1px solid var(--f-line);border-radius:14px;padding:10px 12px;width:100%}
+.fsa input:focus-visible,.fsa button:focus-visible{outline:2px solid var(--f-accent);outline-offset:1px}
+.fsa .b{font:inherit;font-weight:600;border-radius:999px;padding:12px 20px;cursor:pointer;border:1px solid var(--f-accent);background:var(--f-accent);color:#17120e;align-self:flex-start}
+.fsa .b[disabled]{opacity:.6;cursor:default}
+.fsa .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.fsa .cons{display:flex;gap:8px;align-items:flex-start;font-size:.8rem;color:var(--f-muted)}.fsa .cons input{width:auto;margin-top:3px}.fsa .cons a{color:inherit}
+.fsa .msg{font-size:.9rem;margin:0;min-height:1.2em}
+.fsa ol.steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px;counter-reset:s}
+.fsa ol.steps li{display:grid;grid-template-columns:32px 1fr;gap:10px;counter-increment:s}
+.fsa ol.steps li:before{content:counter(s);font-family:var(--f-mono);width:28px;height:28px;border-radius:999px;border:1px solid var(--f-accent);color:var(--f-accent);display:grid;place-items:center;font-size:.8rem}
+.fsa ol.steps b{display:block}.fsa ol.steps span{color:var(--f-muted);font-size:.9rem}
+.fsa .checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.fsa .checks div{background:var(--f-surface);border:1px solid var(--f-line);border-radius:18px;padding:18px}
+.fsa .checks b{display:block;margin-bottom:6px}.fsa .checks p{margin:0;color:var(--f-muted);font-size:.9rem}
+.fsa .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.fsa .kpis div{border:1px solid var(--f-line);border-radius:14px;padding:12px;background:var(--f-bg)}
+.fsa .kpis b{display:block;font-size:1.6rem;font-variant-numeric:tabular-nums}.fsa .kpis span{font-family:var(--f-mono);font-size:.72rem;color:var(--f-muted);text-transform:uppercase;letter-spacing:.05em}
+.fsa table{width:100%;border-collapse:collapse;font-size:.9rem;margin:0}
+.fsa th{font-family:var(--f-mono);font-weight:500;font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--f-muted);text-align:left;padding:0 8px 8px;border:0}
+.fsa td{padding:8px;border:0;border-top:1px solid var(--f-line);vertical-align:top}
+.fsa .tw{overflow-x:auto}.fsa .tw table{min-width:520px}
+.fsa .pill{display:inline-block;font-family:var(--f-mono);font-size:.72rem;padding:2px 9px;border-radius:999px;border:1px solid var(--f-line);white-space:nowrap}
+.fsa .pill.good{color:var(--f-good)}.fsa .pill.warn{color:var(--f-warn)}
+.fsa code{font-family:var(--f-mono);font-size:.85em;background:var(--f-bg);border:1px solid var(--f-line);border-radius:6px;padding:1px 5px}
+.fsa pre{font-family:var(--f-mono);font-size:.8rem;background:var(--f-bg);border:1px solid var(--f-line);border-radius:14px;padding:12px;overflow-x:auto;margin:0;white-space:pre}
+
+.fsa form.tool{display:flex;flex-direction:row;gap:10px;flex-wrap:wrap;align-items:center;position:relative}
+.fsa .tool input[type=text]{flex:1 1 260px;font-size:1.05rem;padding:14px 16px}
+.fsa .tool .b{align-self:center}
+.fsa .bar{height:10px;background:var(--f-line);border-radius:6px;overflow:hidden}.fsa .bar i{display:block;height:100%;width:0;background:var(--f-accent);transition:width .6s}
+.fsa .err{color:var(--f-warn)}
+.fsa .score{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.fsa .ring{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;font-size:1.8rem;font-weight:700;background:conic-gradient(var(--c) calc(var(--v)*1%),var(--f-line) 0)}
+.fsa .ring span{width:76px;height:76px;border-radius:50%;background:var(--f-surface);display:grid;place-items:center}
+.fsa .cats{display:flex;flex-wrap:wrap;gap:8px}
+.fsa .fixl{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+.fsa .fixl li{border:1px solid var(--f-line);border-radius:14px;padding:12px 14px;background:var(--f-bg)}
+.fsa .fixl b{display:block}.fsa .fixl p{margin:4px 0 0;color:var(--f-muted);font-size:.9rem}
+.fsa .fixl details{margin-top:6px;font-size:.85rem}.fsa .fixl summary{cursor:pointer;color:var(--f-accent)}
+.fsa .fixl code{display:inline-block;margin:2px 0;word-break:break-all}
+.fsa .pill.p1{color:#e0533d;border-color:#e0533d}.fsa .pill.p2{color:var(--f-warn)}.fsa .pill.p3{color:var(--f-muted)}
+.fsa .ok li{color:var(--f-muted);font-size:.9rem}
+.fsa .two{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media (max-width:860px){.fsa .two{grid-template-columns:1fr}}
+.fsa [hidden]{display:none!important}
+.fsa .lead2{display:flex;flex-direction:column;gap:10px}
+.fsa .lead2 .row2{display:flex;gap:10px;flex-wrap:wrap}.fsa .lead2 input[type=email]{flex:1 1 240px}
+</style>
+
+<section class="p" aria-labelledby="fsa-run-h"><h2 class="h3" id="fsa-run-h">Audit your website</h2>
+<form id="fsa-form" class="tool" novalidate>
+<label for="fsa-domain" class="sr-only" style="position:absolute;left:-9999px">Your website</label>
+<input id="fsa-domain" name="domain" type="text" inputmode="url" placeholder="example.com" autocomplete="url" required>
+<input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+<button class="b" id="fsa-btn" type="submit">Run full audit →</button>
+</form>
+<p class="hint">One audit per domain per day. Read-only and polite: max 4 requests per second, robots.txt respected. Only audit sites you own or have permission to test.</p>
+<div id="fsa-prog" hidden><div class="bar" aria-hidden="true"><i id="fsa-bar"></i></div><p class="msg" id="fsa-pmsg" role="status" aria-live="polite"></p></div>
+<p class="msg err" id="fsa-err" role="alert"></p>
+</section>
+
+<div id="fsa-res" hidden style="display:flex;flex-direction:column;gap:20px">
+<section class="p"><div class="score"><div class="ring" id="fsa-ring"><span id="fsa-overall">–</span></div><div style="flex:1 1 260px;min-width:0"><h2 class="h3" id="fsa-title">Results</h2><p class="hint" id="fsa-sub"></p><div class="cats" id="fsa-cats" style="margin-top:8px"></div></div></div>
+<div class="kpis" id="fsa-kpis" style="margin-top:6px"></div><p class="hint" id="fsa-capnote"></p></section>
+<section class="p"><h2 class="h3">Fix these first</h2><ol class="fixl" id="fsa-fix"></ol></section>
+<section class="p lead2" id="fsa-lead"><h2 class="h3">Want the full report?</h2><p class="hint">Enter your email and we'll send the full report: every page, every issue, ready to hand to your developer.</p>
+<form id="fsa-lform" novalidate><div class="row2"><label for="fsa-email" style="position:absolute;left:-9999px">Email</label><input id="fsa-email" type="email" placeholder="you@company.com" autocomplete="email" required style="font:inherit;color:var(--f-text);background:var(--f-bg);border:1px solid var(--f-line);border-radius:14px;padding:10px 12px"><button class="b" type="submit" id="fsa-lbtn">Send me the full report</button></div>
+<label class="cons"><input id="fsa-ok" type="checkbox"> Email me this report and one follow-up. See our <a href="/privacy-policy/">privacy policy</a>.</label></form>
+<p class="msg" id="fsa-lmsg" role="status" aria-live="polite"></p></section>
+<div class="two"><section class="p"><h2 class="h3">Safe to ignore</h2><p class="hint">Crawlers flag these, but they're not real problems here.</p><ul class="ok" id="fsa-ign" style="margin:0;padding-left:18px"></ul></section>
+<section class="p"><h2 class="h3">What's already good</h2><ul class="ok" id="fsa-good" style="margin:0;padding-left:18px"></ul><div id="fsa-slow"></div></section></div>
+</div>
+
+<h2 class="h2" style="margin-top:12px">What we check on every page</h2>
+<div class="checks">
+<div><b>Crawl health</b><p>Status code of every page, broken internal links, server errors and timeouts, internal links that redirect, slowest pages.</p></div>
+<div><b>Sitemap vs. reality</b><p>Orphan pages no link reaches, sitemap URLs that don't load, noindex pages in the sitemap, live pages missing from it, duplicate sitemaps.</p></div>
+<div><b>On-page SEO</b><p>Titles that get cut off, duplicate titles and descriptions, missing meta descriptions, missing or double H1, heading order.</p></div>
+<div><b>Security from outside</b><p>Old TLS versions still on, security headers (HSTS, CSP, Referrer-Policy and more), exposed endpoints like xmlrpc.php.</p></div>
+<div><b>Accessibility</b><p>Form fields without labels, broken ARIA references, duplicate ids. These also help Google and AI tools read your pages.</p></div>
+<div><b>Speed</b><p>Google PageSpeed (mobile) on your key pages: LCP, CLS, blocking time, real-user data when Google has it, and the biggest wins.</p></div>
+</div>
+
+
+<section class="p" aria-labelledby="fsa-oss-h" style="margin-top:12px"><p class="eyebrow" style="margin:0"><b>//</b> Open source</p><h2 class="h3" id="fsa-oss-h">Prefer to run it yourself? The tool is free on GitHub.</h2>
+<p class="hint">The same scripts we use, MIT-licensed. They run on Windows with PowerShell and Python, built on the open-source SiteOne Crawler and Google's PageSpeed API.</p>
+<pre>git clone https://github.com/colchislab/site-crawl-audit
+cd site-crawl-audit
+powershell -ExecutionPolicy Bypass -File .\run-site-audit.ps1 -Site example.com
+python summarize.py .\out\example.com-&lt;date&gt;</pre>
+<p style="margin:0"><a class="btn" href="https://github.com/colchislab/site-crawl-audit" rel="noopener" target="_blank">View on GitHub <span class="arr">→</span></a></p>
+</section>
+
+
+<script>
+(function(){var API='https://check.colchislab.com/crawl-api',K='%%W3F_KEY%%';var $=function(i){return document.getElementById(i)};var f=$('fsa-form');if(!f)return;
+var cur=null,timer=null;
+function dl(e,p){window.dataLayer=window.dataLayer||[];window.dataLayer.push(Object.assign({event:e},p||{}))}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function err(t){$('fsa-err').textContent=t||'';}
+function setId(id){try{var u=new URL(location.href);u.searchParams.set('id',id);history.replaceState(null,'',u.toString())}catch(e){}}
+function poll(id){clearTimeout(timer);fetch(API+'/audit/'+id,{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){cur=d;if(d.error&&!d.status){throw new Error(d.error)}
+$('fsa-prog').hidden=false;var pct=0,msg='';
+if(d.status==='queued'){msg=d.queue?('In the queue: '+d.queue+' audit'+(d.queue>1?'s':'')+' ahead of yours...'):'Starting...';pct=2}
+else if(d.status==='running'){pct=Math.max(3,Math.min(98,Math.round(100*d.progress/(d.total||500))));msg='Crawling '+esc(d.domain)+': '+d.progress+' of up to '+(d.total||500)+' pages checked...'}
+else if(d.status==='done'){pct=100;msg='Done.';render(d);$('fsa-btn').disabled=false;return}
+else if(d.status==='failed'){$('fsa-prog').hidden=true;$('fsa-btn').disabled=false;err(d.error||'The audit failed.');return}
+$('fsa-bar').style.width=pct+'%';$('fsa-pmsg').textContent=msg;timer=setTimeout(function(){poll(id)},2500)}).catch(function(e){$('fsa-btn').disabled=false;err(e.message||'Could not reach the audit server. Please try again in a minute.')})}
+function tile(v,l){return '<div><b>'+esc(v)+'</b><span>'+esc(l)+'</span></div>'}
+function render(d){var r=d.result||{};$('fsa-prog').hidden=true;$('fsa-res').hidden=false;
+var s=r.scores||{},ov=s.overall;$('fsa-overall').textContent=ov==null?'–':ov;var ring=$('fsa-ring');ring.style.setProperty('--v',ov==null?0:ov*10);ring.style.setProperty('--c',ov>=8?'#2f9e75':ov>=6?'#d0a03f':'#e0533d');
+$('fsa-title').textContent='Results for '+d.domain;$('fsa-sub').textContent=r.pages+' pages crawled in '+r.minutes+' min · '+(d.finished||'');
+$('fsa-cats').innerHTML=(s.categories||[]).map(function(c){return '<span class="pill">'+esc(c.name)+' '+esc(c.score)+'/10</span>'}).join('');
+var st=r.status||{},bad=0,k;for(k in st){if(k!=='200'&&k!=='301'&&k!=='302')bad+=st[k]}
+var sm=r.sitemap||{};$('fsa-kpis').innerHTML=tile(r.pages,'pages crawled')+tile(bad,'error pages')+tile(sm.found?sm.urls:'none','sitemap URLs')+tile(sm.found?sm.orphans:'–','orphan pages')+tile(r.p90_ms+' ms','p90 response');
+$('fsa-capnote').textContent=r.capped?('We stopped at '+r.cap+' pages. The full report covers up to 4,000 pages.'):'';
+var fx=r.fix||[];$('fsa-fix').innerHTML=fx.length?fx.map(function(x){var lab=x.prio===1?'fix now':x.prio===2?'important':'nice to fix';return '<li><span class="pill p'+x.prio+'">'+lab+'</span> <b style="display:inline">'+esc(x.title)+'</b>'+(x.advice?'<p>'+esc(x.advice)+'</p>':'')+((x.examples&&x.examples.length)?'<details><summary>Examples</summary>'+x.examples.map(function(e){return '<div><code>'+esc(e)+'</code></div>'}).join('')+'</details>':'')+'</li>'}).join(''):'<li><b>Nothing important to fix. Nice work.</b></li>';
+$('fsa-ign').innerHTML=(r.ignore||[]).map(function(i){return '<li><b style="color:var(--f-text)">'+esc(i.title)+'</b> '+esc(i.why)+'</li>'}).join('')||'<li>Nothing.</li>';
+$('fsa-good').innerHTML=(r.good||[]).map(function(g){return '<li>'+esc(g)+'</li>'}).join('');
+$('fsa-slow').innerHTML=(r.slowest&&r.slowest.length)?'<p class="hint" style="margin-top:10px">Slowest pages: '+r.slowest.map(function(x){return esc(x.path)+' ('+x.ms+' ms)'}).join(', ')+'</p>':'';
+if(d.emailRequested){$('fsa-lmsg').textContent='Full report requested for this audit.'}
+dl('crawl_audit_done',{domain:d.domain});}
+f.addEventListener('submit',function(ev){ev.preventDefault();err('');var dom=f.domain.value.trim();if(!dom){err('Enter your website, e.g. example.com');f.domain.focus();return}
+$('fsa-btn').disabled=true;$('fsa-res').hidden=true;$('fsa-prog').hidden=false;$('fsa-bar').style.width='2%';$('fsa-pmsg').textContent='Checking the domain...';
+fetch(API+'/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({domain:dom,website:f.website.value})}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).then(function(x){if(!x.ok||!x.j.id){throw new Error(x.j.error||'Something went wrong.')}
+if(x.j.cached){$('fsa-pmsg').textContent='This domain was already audited today. Showing that result.'}dl('crawl_audit_start',{cached:!!x.j.cached});setId(x.j.id);poll(x.j.id)}).catch(function(e){$('fsa-btn').disabled=false;$('fsa-prog').hidden=true;err(e.message)})});
+$('fsa-lform').addEventListener('submit',function(ev){ev.preventDefault();var em=$('fsa-email').value.trim();if(!cur){return}
+if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)){$('fsa-lmsg').textContent='Please enter a valid email.';return}
+if(!$('fsa-ok').checked){$('fsa-lmsg').textContent='Please tick the box so we can email you.';return}
+$('fsa-lbtn').disabled=true;$('fsa-lmsg').textContent='Sending...';
+fetch(API+'/audit/'+cur.id+'/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em,consent:true})}).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error||'');
+var link=API+'/audit/'+cur.id+'/report.md';
+return fetch('https://api.web3forms.com/submit',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({access_key:K,from_name:'colchislab.com',subject:'Crawl audit lead: '+cur.domain,email:em,domain:cur.domain,score:(cur.result&&cur.result.scores&&cur.result.scores.overall)||'',full_report:link,results_page:location.href,auto_emailed:j.smtp?'yes':'no, send manually',botcheck:''})}).then(function(){return j})}).then(function(j){
+$('fsa-lmsg').textContent=j.smtp?'Sent. Check your inbox (and spam) for the full report.':'Thanks. We will email the full report to '+em+' within 24 hours.';$('fsa-lbtn').textContent='Requested';dl('generate_lead',{form:'crawl_audit_full_report'})}).catch(function(e){$('fsa-lbtn').disabled=false;$('fsa-lmsg').textContent=e.message||'Could not send. Please use our contact page.'})});
+try{var id=new URL(location.href).searchParams.get('id');if(id&&/^[A-Za-z0-9_-]{16,40}$/.test(id)){$('fsa-prog').hidden=false;$('fsa-pmsg').textContent='Loading results...';poll(id)}}catch(e){}
+})();
+</script>
+</div>
+</div></section>
+
+<section class="section" id="faq" aria-labelledby="faq-h"><div class="wrap faq-grid">
+<div><h2 class="h2 faq-h" id="faq-h">Questions about the crawl audit.</h2></div>
+<div class="faq"><details><summary>Is it really free?<i aria-hidden="true"></i></summary><div class="a"><p>Yes. One audit per domain per day, no sign-up. If you want the full report by email, leave your address after the results. We send the report and one follow-up, nothing else.</p></div></details><details><summary>How is this different from your other audits?<i aria-hidden="true"></i></summary><div class="a"><p>The <a href="/website-checker/">full website audit</a> and the SEO, security and speed audits check one page instantly. The crawl audit follows the links on your site and checks every page it reaches, up to 500, then compares them with your sitemap.</p></div></details><details><summary>Will the crawl slow down or break my site?<i aria-hidden="true"></i></summary><div class="a"><p>No. It only reads public pages, at most 4 requests per second, respects robots.txt and skips admin, login, cart, feeds and files. For most sites that is lighter than a busy hour of visitors.</p></div></details><details><summary>My site has more than 500 pages.<i aria-hidden="true"></i></summary><div class="a"><p>The online audit stops at 500 pages so it finishes in a few minutes. Ask for the full report and we run up to 4,000 pages for you, or run <a href="https://github.com/colchislab/site-crawl-audit" rel="noopener" target="_blank">the open-source tool</a> yourself.</p></div></details><details><summary>It says Cloudflare blocked the crawler.<i aria-hidden="true"></i></summary><div class="a"><p>Your firewall shows bots a challenge page, so we can't read your pages. That's fine for security. Run the open-source tool from your own computer, or allow our crawler for a few minutes and try again tomorrow.</p></div></details><details><summary>What do you store?<i aria-hidden="true"></i></summary><div class="a"><p>The domain, the crawl results and, only if you leave it, your email. We delete everything after 30 days. Your IP address is stored only as a one-way hash to enforce the daily limit.</p></div></details></div>
+</div></section>
+
+<section class="section"><div class="wrap"><div class="band cta">
+<div><p class="eyebrow"><b>//</b> Found problems?</p><h2 class="h2">We can fix them for you.</h2><p class="lead">Send us the report. We reply with what's worth fixing first and a fixed price.</p></div>
+<div class="row"><a class="btn primary" href="/submit-a-project/">Submit a project <span class="arr">→</span></a><a class="btn" href="/audit/">All free audits</a></div>
+</div></div></section>
+<!-- /wp:html -->
