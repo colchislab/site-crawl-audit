@@ -10,12 +10,16 @@ echo "== 1/6 files"
 mkdir -p "$APP/bin" "$DATA"
 for f in server/crawl_api.py server/analyze.py summarize.py; do curl -fsSL "$REPO/$f" -o "$APP/$(basename $f)"; done
 python3 -c 'import sys; assert sys.version_info >= (3, 9), "python 3.9+ needed"'
-echo "== 2/6 SiteOne Crawler (Linux x64, latest release)"
+echo "== 2/6 SiteOne Crawler (Linux $(uname -m), latest release)"
+# remove a binary built for another CPU (e.g. x64 on an ARM server)
+if [ -x "$APP/bin/siteone-crawler" ] && ! "$APP/bin/siteone-crawler" --version >/dev/null 2>&1; then rm -f "$APP/bin/siteone-crawler"; fi
 if [ ! -x "$APP/bin/siteone-crawler" ]; then
-  URL=$(curl -fsSL https://api.github.com/repos/janreges/siteone-crawler/releases/latest | python3 -c '
-import json,sys,re
+  case "$(uname -m)" in aarch64|arm64) ARCH=arm64;; x86_64|amd64) ARCH=x64;; *) echo "unsupported CPU $(uname -m)"; exit 1;; esac
+  URL=$(curl -fsSL https://api.github.com/repos/janreges/siteone-crawler/releases/latest | ARCH=$ARCH python3 -c '
+import json,sys,re,os
+arch=os.environ["ARCH"]
 a=[x["browser_download_url"] for x in json.load(sys.stdin)["assets"]]
-c=[u for u in a if re.search(r"linux",u,re.I) and re.search(r"x64|x86_64|amd64",u,re.I) and not re.search(r"musl|arm|aarch",u,re.I)]
+c=[u for u in a if re.search(r"-linux-"+arch+r"\.tar\.gz$",u)]
 print((c or [""])[0])')
   [ -n "$URL" ] || { echo "No Linux x64 asset found; download it by hand into $APP/bin/"; exit 1; }
   T=$(mktemp -d); curl -fsSL "$URL" -o "$T/pkg"
