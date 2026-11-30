@@ -8,7 +8,7 @@ Built by [Colchis Lab](https://colchislab.com/audit/) on top of
 [SiteOne Crawler](https://github.com/janreges/siteone-crawler) (MIT) and the
 [PageSpeed Insights API](https://developers.google.com/speed/docs/insights/v5/get-started) (Lighthouse).
 We use it monthly on our own sites. Don't want to run it yourself?
-**[We'll run it for you for free](https://colchislab.com/full-site-audit/)** and send the report within 24 hours.
+**[Run it online for free](https://colchislab.com/full-site-audit/)**.
 
 ## What it checks
 
@@ -25,6 +25,11 @@ We use it monthly on our own sites. Don't want to run it yourself?
 Each finding in the report says whether it's a real problem or just the crawler being strict
 (for example, a missing Content-Security-Policy header shows up as "critical" on every page, but it's not an incident).
 Real reports from our own sites: [squarecosts.com](examples/squarecosts.com-2026-12-01.md) (2,025 pages, 9 minutes) and [colchislab.com](examples/colchislab.com-2026-12-01.md) (297 pages, 3 minutes).
+
+## Online version and server
+
+Try it without installing anything: [colchislab.com/full-site-audit](https://colchislab.com/full-site-audit/) (up to 500 pages, results in a few minutes).
+The API behind it is in [`server/`](server/) if you want to host your own.
 
 ## It's polite and read-only
 
