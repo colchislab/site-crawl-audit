@@ -24,7 +24,7 @@ We use it monthly on our own sites. Don't want to run it yourself?
 
 Each finding in the report says whether it's a real problem or just the crawler being strict
 (for example, a missing Content-Security-Policy header shows up as "critical" on every page, but it's not an incident).
-See a real report: [examples/squarecosts.com-2026-12-01.md](examples/squarecosts.com-2026-12-01.md) (2,025 pages, 9 minutes).
+Real reports from our own sites: [squarecosts.com](examples/squarecosts.com-2026-12-01.md) (2,025 pages, 9 minutes) and [colchislab.com](examples/colchislab.com-2026-12-01.md) (297 pages, 3 minutes).
 
 ## It's polite and read-only
 

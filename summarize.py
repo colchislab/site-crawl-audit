@@ -110,7 +110,13 @@ if crawl:
     seo_by_path = {r.get("urlPathAndQuery"): r for r in seo_rows}
 
     html_ok = {path_of(r["url"]) for r in results if str(r.get("status")) == "200" and r.get("type") == 1}
-    status_by_path = {path_of(r["url"]): str(r.get("status")) for r in results}
+    # /x and /x/ normalise to the same path: if either answered 200, the page is fine
+    # (the slashless 301 is reported separately under "Internal links that redirect").
+    status_by_path = {}
+    for r in results:
+        p_, s_ = path_of(r["url"]), str(r.get("status"))
+        if status_by_path.get(p_) != "200":
+            status_by_path[p_] = s_
 
     # Problems first
     w("## Must fix\n")
