@@ -93,11 +93,11 @@ location /crawl-api/ {
     proxy_read_timeout 30s;
 }
 NG
-CONF=$(grep -rlE "server_name[^;]*\b${VHOST//./\\.}\b" /etc/nginx/sites-enabled /etc/nginx/conf.d 2>/dev/null | head -1 || true)
+CONF=$(grep -RlE "server_name[^;]*\b${VHOST//./\\.}\b" /etc/nginx/sites-enabled /etc/nginx/conf.d 2>/dev/null | head -1 || true)
 [ -n "$CONF" ] || { echo "!! No nginx file with server_name $VHOST. Add 'include snippets/crawl-api.conf;' inside its server { } by hand."; exit 1; }
 CONF=$(readlink -f "$CONF")
 if ! grep -q "snippets/crawl-api.conf" "$CONF"; then
-  cp "$CONF" "$CONF.bak-crawl-audit"
+  BAK="/root/$(basename "$CONF").bak-crawl-audit-$(date +%s)"; cp "$CONF" "$BAK"; echo "backup: $BAK"
   python3 - "$CONF" "$VHOST" <<'PY'
 import re,sys
 p,host=sys.argv[1],sys.argv[2]; s=open(p).read()
@@ -106,7 +106,8 @@ s=pat.sub(r"\1\n    include snippets/crawl-api.conf;",s)
 open(p,"w").write(s)
 PY
 fi
-if nginx -t; then systemctl reload nginx; else echo "!! nginx test failed, restoring"; cp "$CONF.bak-crawl-audit" "$CONF"; nginx -t && systemctl reload nginx; exit 1; fi
+echo "edited: $CONF"; grep -n "crawl-api" "$CONF"
+if nginx -t; then systemctl reload nginx; else echo "!! nginx test failed, restoring"; cp "$BAK" "$CONF"; nginx -t && systemctl reload nginx; exit 1; fi
 echo "== 6/6 check"
 sleep 2
 curl -s http://127.0.0.1:8787/health; echo
