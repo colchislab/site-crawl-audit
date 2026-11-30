@@ -4,7 +4,7 @@
 # Arg 1 = the nginx server_name that should serve /crawl-api/ (an existing HTTPS vhost).
 set -euo pipefail
 VHOST="${1:?usage: install.sh <existing nginx server_name, e.g. check.example.com>}"
-REPO="https://raw.githubusercontent.com/colchislab/site-crawl-audit/main"
+REPO="https://raw.githubusercontent.com/colchislab/site-crawl-audit/${REF:-main}"  # REF=<commit> pins every file
 APP=/opt/crawl-audit; DATA=/var/lib/crawl-audit; ENVF=/etc/crawl-audit.env
 echo "== 1/6 files"
 mkdir -p "$APP/bin" "$DATA"
