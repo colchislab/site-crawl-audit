@@ -6,13 +6,14 @@ daily limits, SSRF guard (public hostnames only), progress while crawling, JSON 
 optional email of the full Markdown report (only when SMTP is configured in the env file).
 
 Endpoints (nginx maps https://check.colchislab.com/crawl-api/ -> http://127.0.0.1:8787/):
-  POST /audit            {"domain": "...", "website": ""(honeypot)}  -> {"id", "status", "cached"}
+  POST /audit            {"domain": "...", "website": ""(honeypot), "key": optional ADMIN_KEY}  -> {"id", "status", "cached"}
+                         limit: IP_DAILY fresh audits per visitor IP per day; the same IP asking for the same domain again gets its own audit back
   GET  /audit/<id>       -> {"status", "domain", "progress", "queue", "result"?, "error"?}
   POST /audit/<id>/email {"email": "...", "consent": true}             -> {"ok": true}
   GET  /health
 Config: environment variables (see crawl-audit.env.example). Addresses (SMTP_FROM, NOTIFY_TO) live only there.
 """
-import hashlib, ipaddress, json, os, re, secrets, shutil, smtplib, socket, sqlite3, ssl
+import hashlib, hmac, ipaddress, json, os, re, secrets, shutil, smtplib, socket, sqlite3, ssl
 import subprocess, sys, threading, time, urllib.request, xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from email.message import EmailMessage
@@ -28,7 +29,11 @@ DATA = E("DATA_DIR", "/var/lib/crawl-audit")
 CRAWLER = E("CRAWLER", os.path.join(HERE, "bin", "siteone-crawler"))
 MAX_PAGES = int(E("MAX_PAGES", "500"))
 TIMEOUT = int(E("CRAWL_TIMEOUT", "600"))
-IP_DAILY = int(E("IP_DAILY", "3"))
+IP_DAILY = int(E("IP_DAILY", "1"))  # fresh audits per visitor IP per day (any domain)
+ADMIN_KEY = E("ADMIN_KEY", "")  # optional: a request with this key skips the daily limits (our own re-runs)
+# Our own sites: re-run after fixes without waiting a day; capped per domain so nobody can hammer them.
+OWN_DOMAINS = {d.strip().lower().removeprefix("www.") for d in E("OWN_DOMAINS", "").split(",") if d.strip()}
+OWN_DAILY = int(E("OWN_DAILY", "3"))
 GLOBAL_DAILY = int(E("GLOBAL_DAILY", "150"))
 ORIGINS = [o.strip() for o in E("ALLOWED_ORIGINS", "https://colchislab.com,https://www.colchislab.com").split(",") if o.strip()]
 SALT = E("IP_SALT", "change-me")
@@ -347,15 +352,24 @@ class H(BaseHTTPRequestHandler):
                 return self.send(400, {"error": "Please enter a public website."})
             day, ip = today(), self.ip()
             key = host.removeprefix("www.")
-            with lock, db() as c:
-                prev = c.execute("SELECT * FROM audits WHERE (domain=? OR domain=?) AND day=? AND status!='failed' ORDER BY created DESC LIMIT 1",
-                                 (key, "www." + key, day)).fetchone()
-                if prev:
-                    return self.send(200, {"id": prev["id"], "status": prev["status"], "cached": True})
-                if c.execute("SELECT COUNT(*) FROM audits WHERE ip=? AND day=?", (ip, day)).fetchone()[0] >= IP_DAILY:
-                    return self.send(429, {"error": f"You've run {IP_DAILY} audits today. Come back tomorrow, or contact us."})
-                if c.execute("SELECT COUNT(*) FROM audits WHERE day=?", (day,)).fetchone()[0] >= GLOBAL_DAILY:
-                    return self.send(429, {"error": "We've hit today's audit limit. Please try again tomorrow."})
+            admin = bool(ADMIN_KEY) and hmac.compare_digest(str(b.get("key") or ""), ADMIN_KEY)
+            if not admin and key in OWN_DOMAINS:
+                with lock, db() as c:
+                    n = c.execute("SELECT COUNT(*) FROM audits WHERE (domain=? OR domain=?) AND day=?", (key, "www." + key, day)).fetchone()[0]
+                if n >= OWN_DAILY:
+                    return self.send(429, {"error": "This site was already audited several times today. Try again tomorrow."})
+                admin = True
+            if not admin:
+                with lock, db() as c:
+                    mine = c.execute("SELECT * FROM audits WHERE ip=? AND day=? AND status!='failed' ORDER BY created DESC", (ip, day)).fetchall()
+                    mine = [r for r in mine if r["domain"].removeprefix("www.") not in OWN_DOMAINS]  # our own re-runs don't count
+                    same = [r for r in mine if r["domain"].removeprefix("www.") == key]
+                    if same:  # a reload or second click: show this visitor's audit from today again
+                        return self.send(200, {"id": same[0]["id"], "status": same[0]["status"], "cached": True})
+                    if len(mine) >= IP_DAILY:
+                        return self.send(429, {"error": "You can run one full-site audit per day. Come back tomorrow, or contact us and we'll run it for you."})
+                    if c.execute("SELECT COUNT(*) FROM audits WHERE day=?", (day,)).fetchone()[0] >= GLOBAL_DAILY:
+                        return self.send(429, {"error": "We've hit today's audit limit. Please try again tomorrow."})
             err = public_only(host)
             if err:
                 return self.send(400, {"error": err})

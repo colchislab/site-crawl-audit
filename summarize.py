@@ -46,6 +46,47 @@ def family(path):
     return "/" + parts[0] + "/"
 
 
+def label_of(score):
+    return "Excellent" if score >= 9 else "Good" if score >= 7 else "Fair" if score >= 5 else "Poor"
+
+
+def heading_skips(headings):
+    """True if the heading outline jumps a level (H1 -> H3, or H3 before any H1/H2)."""
+    prev = 0
+    for lv in (int(x) for x in re.findall(r"<h([1-6])>", headings or "")):
+        if lv > prev + 1:
+            return True
+        prev = lv
+    return False
+
+
+def adjust_scores(qs, no_h1_index, no_h1_noindex):
+    """Crawler scores minus deductions that aren't real for this crawl (noindex-only findings,
+    checks an HTML-only crawl can't measure). Same logic as server/analyze.py."""
+    cats = []
+    for cat in qs.get("categories", []):
+        score = float(cat.get("score") or 0)
+        deds = []
+        for d in cat.get("deductions", []):
+            reason, pts = d.get("reason", ""), float(d.get("points") or 0)
+            note, refund = "", False
+            if re.search(r"without <h1>", reason) and no_h1_noindex and not no_h1_index:
+                refund, note = True, f"all {len(no_h1_noindex)} are noindex pages (Google doesn't index them), not counted"
+            elif re.search(r"brotli|webp|avif", reason, re.I):
+                refund, note = True, "not measured: this crawl reads HTML only, not counted"
+            elif re.search(r"critical security", reason, re.I):
+                note = "mostly a missing Content-Security-Policy header: nice to have, not an incident"
+            if refund:
+                score += pts
+            deds.append({"points": pts, "reason": reason, "note": note, "counted": not refund})
+        score = round(min(10.0, score), 1)
+        cats.append({"name": cat.get("name"), "score": score, "weight": cat.get("weight"),
+                     "crawler_score": cat.get("score"), "deductions": deds})
+    raw = qs.get("overall", {}).get("score")
+    overall = round(sum(c["score"] * float(c["weight"]) for c in cats), 1) if cats and all(c["weight"] is not None for c in cats) else raw
+    return overall, cats, raw
+
+
 out = []
 w = out.append
 crawl = load(os.path.join(folder, "crawl.json")) if os.path.exists(os.path.join(folder, "crawl.json")) else None
@@ -78,13 +119,19 @@ if crawl:
     w(f"Crawled {st.get('totalUrls')} URLs in {round(st.get('totalExecutionTime', 0) / 60, 1)} min "
       f"(SiteOne Crawler {c.get('version')}, {c.get('executedAt')}).\n")
     qs = crawl.get("qualityScores", {})
+    _seo = crawl.get("tables", {}).get("seo", {}).get("rows", [])
+    _noh1 = [path_of("https://x" + (r.get("urlPathAndQuery") or "/")) for r in _seo if not r.get("h1", "").strip()]
+    no_h1_noindex = [p for p, r in zip(_noh1, [r for r in _seo if not r.get("h1", "").strip()]) if r.get("robotsIndex") == "0"]
+    no_h1_index_all = [p for p in _noh1 if p not in set(no_h1_noindex)]
     if qs:
+        ov, cats, raw = adjust_scores(qs, no_h1_index_all, no_h1_noindex)
         w("## Quality scores (0-10)\n")
-        w(f"- **Overall {qs.get('overall', {}).get('score')} ({qs.get('overall', {}).get('label')})**")
-        for cat in qs.get("categories", []):
-            w(f"- {cat.get('name')}: {cat.get('score')} ({cat.get('label')})")
-            for d in cat.get("deductions", [])[:4]:
-                w(f"  - −{d.get('points')}: {d.get('reason')}")
+        w(f"- **Overall {ov} ({label_of(ov or 0)})**" + (f" (crawler's raw score {raw}; we don't count the items marked *not counted* below)" if raw is not None and ov != raw else ""))
+        for cat in cats:
+            w(f"- {cat['name']}: {cat['score']} ({label_of(cat['score'])})")
+            for d in cat["deductions"]:
+                line = f"  - {'−' if d['counted'] else '~~−'}{d['points']}: {d['reason']}{'' if d['counted'] else '~~'}"
+                w(line + (f" ({d['note']})" if d["note"] else ""))
         w("")
     w("## Status codes\n")
     for k, v in sorted(st.get("countByStatus", {}).items()):
@@ -143,7 +190,7 @@ if crawl:
         noindex_in_sm = sorted(p for p in sm_paths if seo_by_path.get(p, {}).get("robotsIndex") == "0")
         w("## Sitemap vs. what links actually reach\n")
         w(f"- Sitemap URLs: {len(sm_paths)}; crawled HTML 200 pages: {len(html_ok)}")
-        w(f"- **Orphans** (in sitemap, no internal link reaches them){' (UNRELIABLE, see warning)' if unreliable else ''}: {len(orphans)}")
+        w(f"- **Orphans** (in sitemap, no plain HTML link reaches them; links built by JavaScript don't count here){' (UNRELIABLE, see warning)' if unreliable else ''}: {len(orphans)}")
         fam = Counter(family(p) for p in orphans)
         for f_, n in fam.most_common():
             w(f"  - {f_}: {n}")
@@ -189,6 +236,17 @@ if crawl:
     w(f"- Missing H1 (indexable): {len(no_h1)}")
     for p in no_h1[:10]:
         w(f"  - `{p}`")
+    if no_h1_noindex:
+        w(f"- Missing H1 on noindex pages (Google doesn't index these, so it doesn't matter): {len(no_h1_noindex)}")
+        for p in no_h1_noindex[:25]:
+            w(f"  - `{p}` (noindex)")
+    skips = [r for r in tables.get("seo-headings", {}).get("rows", []) if heading_skips(r.get("headings"))]
+    if skips:
+        w(f"- Pages whose heading outline skips a level (e.g. H1 → H3): {len(skips)}. Usually one template element; examples:")
+        for r in skips[:8]:
+            p = path_of("https://x" + (r.get("urlPathAndQuery") or "/"))
+            outline = " ".join(re.findall(r"<h[1-6]>", r.get("headings", "")))[:80]
+            w(f"  - `{p}`{' (noindex)' if seo_by_path.get(p, {}).get('robotsIndex') == '0' else ''}: {outline}")
     w("")
 
     # Page families
@@ -224,7 +282,12 @@ if crawl:
     if crit:
         w("## Crawler findings (critical / warning)\n")
         for i in crit[:30]:
-            w(f"- **{i.get('status')}** {i.get('text')}")
+            extra = ""
+            if i.get("aplCode") == "pages-without-h1" and no_h1_noindex and not no_h1_index_all:
+                extra = " (all noindex pages, listed under On-page SEO: ignore)"
+            elif i.get("aplCode") in ("brotli-support", "webp-support", "avif-support"):
+                extra = " (not measured in this crawl)"
+            w(f"- **{i.get('status')}** {i.get('text')}{extra}")
         w("")
 
 # PageSpeed

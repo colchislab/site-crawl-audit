@@ -39,7 +39,7 @@ if [ ! -f "$ENVF" ]; then
 # Site Crawl Audit API settings
 MAX_PAGES=500
 CRAWL_TIMEOUT=600
-IP_DAILY=3
+IP_DAILY=1
 GLOBAL_DAILY=150
 KEEP_DAYS=30
 ALLOWED_ORIGINS=https://colchislab.com,https://www.colchislab.com
@@ -55,6 +55,10 @@ IP_SALT=$(head -c 24 /dev/urandom | base64 | tr -dc A-Za-z0-9)
 ENV
   chmod 600 "$ENVF"
 fi
+# upgrades: one audit per visitor IP per day; our own sites may be re-run (OWN_DOMAINS, max OWN_DAILY/day)
+sed -i 's/^IP_DAILY=.*/IP_DAILY=1/' "$ENVF"
+grep -q '^OWN_DOMAINS=' "$ENVF" || echo "OWN_DOMAINS=${OWN_DOMAINS:-colchislab.com,squarecosts.com,datvale.ge,sportinfo.ge}" >> "$ENVF"
+grep -q '^OWN_DAILY=' "$ENVF" || echo "OWN_DAILY=3" >> "$ENVF"
 echo "== 4/6 systemd"
 cat > /etc/systemd/system/crawl-audit.service <<UNIT
 [Unit]

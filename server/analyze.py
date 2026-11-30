@@ -42,6 +42,51 @@ IGNORE = {
 TLS_BAD = re.compile(r"TLSv1\.[01]|SSLv3", re.I)
 
 
+def label_of(score):
+    return "Excellent" if score >= 9 else "Good" if score >= 7 else "Fair" if score >= 5 else "Poor"
+
+
+def heading_skips(headings):
+    """True if the heading outline jumps a level (H1 -> H3, or H3 before any H1/H2)."""
+    prev = 0
+    for lv in (int(x) for x in re.findall(r"<h([1-6])>", headings or "")):
+        if lv > prev + 1:
+            return True
+        prev = lv
+    return False
+
+
+def adjust_scores(qs, no_h1_index, no_h1_noindex):
+    """The crawler's own scores, minus deductions that are not real for this crawl:
+    findings that only hit noindex pages, and checks this HTML-only crawl can't measure.
+    Returns (overall, label, categories, raw_overall)."""
+    cats = []
+    for cat in qs.get("categories", []):
+        score = float(cat.get("score") or 0)
+        deds = []
+        for d in cat.get("deductions", []):
+            reason, pts = d.get("reason", ""), float(d.get("points") or 0)
+            note, refund = "", False
+            if re.search(r"without <h1>", reason) and no_h1_noindex and not no_h1_index:
+                refund, note = True, f"all {len(no_h1_noindex)} are noindex pages (Google doesn't index them), not counted"
+            elif re.search(r"brotli|webp|avif", reason, re.I):
+                refund, note = True, "not measured: this crawl reads HTML only, not counted"
+            elif re.search(r"critical security", reason, re.I):
+                note = "mostly a missing Content-Security-Policy header: nice to have, not an incident"
+            if refund:
+                score += pts
+            deds.append({"points": pts, "reason": reason, "note": note, "counted": not refund})
+        score = round(min(10.0, score), 1)
+        cats.append({"name": cat.get("name"), "score": score, "label": label_of(score),
+                     "weight": cat.get("weight"), "crawler_score": cat.get("score"), "deductions": deds})
+    raw = qs.get("overall", {}).get("score")
+    if cats and all(c.get("weight") is not None for c in cats):
+        overall = round(sum(c["score"] * float(c["weight"]) for c in cats), 1)
+    else:
+        overall = raw
+    return overall, label_of(overall or 0), cats, raw
+
+
 def load(p):
     with open(p, encoding="utf-8-sig") as f:
         return json.load(f)
@@ -68,9 +113,7 @@ def analyze(folder, domain=""):
            "status": st.get("countByStatus", {}),
            "p90_ms": round((st.get("totalRequestsTimesP90") or 0) * 1000),
            "avg_ms": round((st.get("totalRequestsTimesAvg") or 0) * 1000),
-           "scores": {"overall": qs.get("overall", {}).get("score"),
-                      "label": qs.get("overall", {}).get("label"),
-                      "categories": [{"name": c.get("name"), "score": c.get("score")} for c in qs.get("categories", [])]},
+           "scores": {},
            "fix": [], "ignore": [], "good": []}
     opts = crawl.get("options", {})
     cap = opts.get("maxVisitedUrls") or 0
@@ -124,7 +167,7 @@ def analyze(folder, domain=""):
                           "advice": "Mixed signals: either index them or take them out of the sitemap.", "examples": noindex[:5]})
         if orphans and not out["capped"]:
             fixes.append({"prio": 2, "title": f"{len(orphans)} orphan page(s): in the sitemap, but no internal link reaches them",
-                          "advice": "Google finds and ranks pages through links. Link to them from a hub, menu or related posts, or remove them if they don't matter.",
+                          "advice": "Google finds and ranks pages through links. Link to them from a hub, menu or related posts, or remove them if they don't matter. If the menu link is built by JavaScript, add a plain HTML link too.",
                           "examples": orphans[:5]})
         if len(missing) >= 3:
             fixes.append({"prio": 3, "title": f"{len(missing)} indexable page(s) missing from the sitemap",
@@ -138,8 +181,26 @@ def analyze(folder, domain=""):
     dup_title = [(t, n) for t, n in Counter(r.get("title", "").strip() for r in seo_rows if r.get("title", "").strip()).items() if n > 1]
     no_desc = [r.get("urlPathAndQuery") for r in seo_rows if not r.get("description", "").strip() and r.get("robotsIndex") != "0"]
     no_h1 = [r.get("urlPathAndQuery") for r in seo_rows if not r.get("h1", "").strip() and r.get("robotsIndex") != "0"]
+    no_h1_ni = [r.get("urlPathAndQuery") for r in seo_rows if not r.get("h1", "").strip() and r.get("robotsIndex") == "0"]
+    ov, lab, cats, raw = adjust_scores(qs, no_h1, no_h1_ni)
+    out["scores"] = {"overall": ov, "label": lab, "categories": cats, "crawler_overall": raw,
+                     "adjusted": raw is not None and ov != raw}
+
+    def tag(path):
+        """Path plus whether Google may index it, so nobody chases noindex pages."""
+        p = path_of("https://x" + (path or "/"))
+        r = seo_by_path.get(p)
+        st_ = status_by_path.get(p, "")
+        if st_ and st_ != "200":
+            return f"{path} ({st_} redirect)" if st_.startswith("3") else f"{path} ({st_})"
+        if r is not None and r.get("robotsIndex") == "0":
+            return f"{path} (noindex)"
+        return f"{path} (indexable)" if r is not None else path
+    skip_rows = [r for r in tables.get("seo-headings", {}).get("rows", []) if heading_skips(r.get("headings"))]
+    skip_idx = [r.get("urlPathAndQuery") for r in skip_rows
+                if seo_by_path.get(path_of("https://x" + (r.get("urlPathAndQuery") or "/")), {}).get("robotsIndex") != "0"]
     if no_h1:
-        fixes.append({"prio": 2, "title": f"{len(no_h1)} page(s) without an H1", "advice": "Every page needs one <h1> that says what it's about.", "examples": no_h1[:5]})
+        fixes.append({"prio": 2, "title": f"{len(no_h1)} page(s) without an H1", "advice": "Every page needs one <h1> that says what it's about.", "examples": [tag(p) for p in no_h1[:5]]})
     if no_desc:
         fixes.append({"prio": 3, "title": f"{len(no_desc)} page(s) without a meta description", "advice": ADVICE["seo-meta-description-length"][2], "examples": no_desc[:5]})
     if dup_title:
@@ -165,7 +226,7 @@ def analyze(folder, domain=""):
                               "examples": []})
             continue
         if code in IGNORE:
-            out["ignore"].append({"title": text, "why": IGNORE[code]})
+            out["ignore"].append({"title": text, "why": IGNORE[code], "examples": []})
             continue
         if code == "404" or code in seen:
             continue
@@ -175,7 +236,16 @@ def analyze(folder, domain=""):
                           "examples": [f"{path_of(r.get('url'))} → {r.get('targetUrl')} (on {path_of(r.get('sourceUqId'))})" for r in red[:5]]})
             continue
         if code == "pages-with-multiple-h1":
-            fixes.append({"prio": 2, "title": text, "advice": ADVICE[code][2], "examples": multi_h1[:5]})
+            fixes.append({"prio": 2, "title": text, "advice": ADVICE[code][2], "examples": [tag(p) for p in multi_h1[:5]]})
+            continue
+        if code == "pages-without-h1":
+            if not no_h1:
+                out["ignore"].append({"title": text, "why": f"All {len(no_h1_ni)} are noindex pages, which Google doesn't index, so a missing H1 there doesn't matter. Our score doesn't count it.",
+                                      "examples": [tag(p) for p in no_h1_ni[:8]]})
+            continue  # indexable ones are already listed above with examples
+        if code == "pages-with-skipped-heading-levels":
+            fixes.append({"prio": 2, "title": f"{text} ({len(skip_idx)} indexable)", "advice": ADVICE[code][2],
+                          "examples": [tag(r.get("urlPathAndQuery")) for r in skip_rows[:5]]})
             continue
         if code in ADVICE:
             if status == "NOTICE" and code not in ("seo-title-length", "seo-meta-description-length"):
