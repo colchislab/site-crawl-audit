@@ -104,14 +104,14 @@ def email_parts(domain, r, lang="en", links=None):
     s = r.get("scores") or {}
     ov = s.get("overall")
     color = "#2f9e75" if (ov or 0) >= 8 else "#c98a1c" if (ov or 0) >= 6 else "#e0533d"
-    subject = L(f"Your full site audit: {domain}", f"საიტის სრული აუდიტი: {domain}")
+    subject = L(f"Your full site audit: {domain}", f"მთელი საიტის აუდიტი: {domain}")
     fixes = r.get("fix") or []
     sm = r.get("sitemap") or {}
     bad = sum(v for k, v in (r.get("status") or {}).items() if k not in ("200", "301", "302"))
 
     # ---------- plain text ----------
     t = [L("Hi,", "გამარჯობა,"), "",
-         L(f"Here is the full crawl audit for {domain}.", f"გიგზავნით {domain}-ის სრულ აუდიტს."),
+         L(f"Here is the full crawl audit for {domain}.", f"გიგზავნით {domain}-ის მთელი საიტის აუდიტს."),
          L(f"Score: {ov}/10 ({s.get('label', '')}). {r.get('pages')} pages checked.",
            f"ქულა: {ov}/10 ({s.get('label', '')}). შემოწმდა {r.get('pages')} გვერდი."), "",
          L("Fix these first:", "ჯერ ეს გაასწორეთ:")]
@@ -166,7 +166,7 @@ def email_parts(domain, r, lang="en", links=None):
 <body style="margin:0;background:{BG};color:{TEXT};font:15px/1.5 {FONT}">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{BG}"><tr><td align="center" style="padding:20px 10px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px">
-<tr><td style="font-size:13px;color:{MUTED};padding-bottom:8px"><b style="color:{ACCENT}">//</b> Colchis Lab · {e(L("Full site crawl audit", "საიტის სრული აუდიტი"))}</td></tr>
+<tr><td style="font-size:13px;color:{MUTED};padding-bottom:8px"><b style="color:{ACCENT}">//</b> Colchis Lab · {e(L("Full site crawl audit", "მთელი საიტის აუდიტი"))}</td></tr>
 <tr><td style="background:#fff;border:1px solid {LINE};border-radius:16px;padding:22px">
 <h1 style="font-size:22px;line-height:1.3;margin:0 0 6px">{e(L("Your site audit:", "თქვენი საიტის აუდიტი:"))} {e(domain)}</h1>
 <p style="margin:0 0 14px;color:{MUTED};font-size:14px">{e(L(f"{r.get('pages')} pages crawled in {r.get('minutes')} min", f"შემოწმდა {r.get('pages')} გვერდი {r.get('minutes')} წუთში"))}</p>

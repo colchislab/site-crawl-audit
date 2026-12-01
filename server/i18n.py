@@ -100,7 +100,7 @@ MESSAGES = {
     "Please enter a public website.": "შეიყვანეთ საჯარო ვებსაიტი.",
     "This site was already audited several times today. Try again tomorrow.": "ეს საიტი დღეს უკვე რამდენჯერმე შემოწმდა. სცადეთ ხვალ.",
     "You can run one full-site audit per day. Come back tomorrow, or contact us and we'll run it for you.":
-        "დღეში ერთი სრული აუდიტის გაშვება შეგიძლიათ. დაბრუნდით ხვალ, ან მოგვწერეთ და ჩვენ გავუშვებთ.",
+        "დღეში ერთი მთელი საიტის აუდიტის გაშვება შეგიძლიათ. დაბრუნდით ხვალ, ან მოგვწერეთ და ჩვენ გავუშვებთ.",
     "We've hit today's audit limit. Please try again tomorrow.": "დღევანდელი აუდიტების ლიმიტი ამოიწურა. სცადეთ ხვალ.",
     "We couldn't find that domain in DNS.": "ეს დომენი DNS-ში ვერ ვიპოვეთ.",
     "That domain points to a private address.": "ეს დომენი კერძო (შიდა) მისამართზე მიუთითებს.",
