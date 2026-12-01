@@ -62,6 +62,11 @@
 .fsa [hidden]{display:none!important}
 .fsa .lead2{display:flex;flex-direction:column;gap:10px}
 .fsa .lead2 .row2{display:flex;gap:10px;flex-wrap:wrap}.fsa .lead2 input[type=email]{flex:1 1 240px}
+.fsa .cons input[type=checkbox]{-webkit-appearance:checkbox!important;appearance:auto!important;display:inline-block!important;position:static!important;opacity:1!important;visibility:visible!important;width:18px!important;height:18px!important;min-width:18px;margin:2px 0 0!important;padding:0!important;flex:0 0 18px;accent-color:var(--f-accent);clip:auto!important}
+.fsa .cons span{flex:1 1 auto;min-width:0}
+.fsa .cons{list-style:none;margin:0;padding:0}
+.fsa .ok li,.fsa .hint,.fsa .fixl b,.fsa .fixl p{overflow-wrap:anywhere}
+.fsa .lead2 .row2 .b{flex:0 0 auto}@media (max-width:560px){.fsa .lead2 .row2 .b{width:100%}}
 </style>
 
 <section class="p" aria-labelledby="fsa-run-h"><h2 class="h3" id="fsa-run-h">Audit your website</h2>
@@ -82,7 +87,7 @@
 <section class="p"><h2 class="h3">Fix these first</h2><ol class="fixl" id="fsa-fix"></ol></section>
 <section class="p lead2" id="fsa-lead"><h2 class="h3">Want the full report?</h2><p class="hint">Enter your email and we'll send the full report: every page, every issue, ready to hand to your developer.</p>
 <form id="fsa-lform" novalidate><div class="row2"><label for="fsa-email" style="position:absolute;left:-9999px">Email</label><input id="fsa-email" type="email" placeholder="you@company.com" autocomplete="email" required style="font:inherit;color:var(--f-text);background:var(--f-bg);border:1px solid var(--f-line);border-radius:14px;padding:10px 12px"><button class="b" type="submit" id="fsa-lbtn">Send me the full report</button></div>
-<label class="cons"><input id="fsa-ok" type="checkbox"> Email me this report and one follow-up. See our <a href="/privacy-policy/">privacy policy</a>.</label></form>
+<label class="cons"><input id="fsa-ok" type="checkbox"><span>Email me this report and one follow-up. See our <a href="/privacy-policy/">privacy policy</a>.</span></label></form>
 <p class="msg" id="fsa-lmsg" role="status" aria-live="polite"></p></section>
 <div class="two"><section class="p"><h2 class="h3">Safe to ignore</h2><p class="hint">Crawlers flag these, but they're not real problems here.</p><ul class="ok" id="fsa-ign" style="margin:0;padding-left:18px"></ul></section>
 <section class="p"><h2 class="h3">What's already good</h2><ul class="ok" id="fsa-good" style="margin:0;padding-left:18px"></ul><div id="fsa-slow"></div></section></div>
@@ -113,6 +118,7 @@ python summarize.py .\out\example.com-&lt;date&gt;</pre>
 (function(){var API='https://check.colchislab.com/crawl-api',K='%%W3F_KEY%%';var $=function(i){return document.getElementById(i)};var f=$('fsa-form');if(!f)return;
 var cur=null,timer=null;
 function dl(e,p){window.dataLayer=window.dataLayer||[];window.dataLayer.push(Object.assign({event:e},p||{}))}
+function dec(s){try{return /%[0-9A-Fa-f]{2}/.test(s)?decodeURI(s):s}catch(e){return s}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function err(t){$('fsa-err').textContent=t||'';}
 function setId(id){try{var u=new URL(location.href);u.searchParams.set('id',id);history.replaceState(null,'',u.toString())}catch(e){}}
@@ -131,10 +137,10 @@ $('fsa-cats').innerHTML=(s.categories||[]).map(function(c){return '<span class="
 var st=r.status||{},bad=0,k;for(k in st){if(k!=='200'&&k!=='301'&&k!=='302')bad+=st[k]}
 var sm=r.sitemap||{};$('fsa-kpis').innerHTML=tile(r.pages,'pages crawled')+tile(bad,'error pages')+tile(sm.found?sm.urls:'none','sitemap URLs')+tile(sm.found?sm.orphans:'–','orphan pages')+tile(r.p90_ms+' ms','p90 response');
 $('fsa-capnote').textContent=r.capped?('We stopped at '+r.cap+' pages. The full report covers up to 4,000 pages.'):'';
-var fx=r.fix||[];$('fsa-fix').innerHTML=fx.length?fx.map(function(x){var lab=x.prio===1?'fix now':x.prio===2?'important':'nice to fix';return '<li><span class="pill p'+x.prio+'">'+lab+'</span> <b style="display:inline">'+esc(x.title)+'</b>'+(x.advice?'<p>'+esc(x.advice)+'</p>':'')+((x.examples&&x.examples.length)?'<details><summary>Examples</summary>'+x.examples.map(function(e){return '<div><code>'+esc(e)+'</code></div>'}).join('')+'</details>':'')+'</li>'}).join(''):'<li><b>Nothing important to fix. Nice work.</b></li>';
-$('fsa-ign').innerHTML=(r.ignore||[]).map(function(i){return '<li><b style="color:var(--f-text)">'+esc(i.title)+'</b> '+esc(i.why)+((i.examples&&i.examples.length)?'<details><summary>Which pages</summary>'+i.examples.map(function(e){return '<div><code>'+esc(e)+'</code></div>'}).join('')+'</details>':'')+'</li>'}).join('')||'<li>Nothing.</li>';
+var fx=r.fix||[];$('fsa-fix').innerHTML=fx.length?fx.map(function(x){var lab=x.prio===1?'fix now':x.prio===2?'important':'nice to fix';return '<li><span class="pill p'+x.prio+'">'+lab+'</span> <b style="display:inline">'+esc(x.title)+'</b>'+(x.advice?'<p>'+esc(x.advice)+'</p>':'')+((x.examples&&x.examples.length)?'<details><summary>Examples</summary>'+x.examples.map(function(e){return '<div><code>'+esc(dec(e))+'</code></div>'}).join('')+'</details>':'')+'</li>'}).join(''):'<li><b>Nothing important to fix. Nice work.</b></li>';
+$('fsa-ign').innerHTML=(r.ignore||[]).map(function(i){return '<li><b style="color:var(--f-text)">'+esc(i.title)+'</b> '+esc(i.why)+((i.examples&&i.examples.length)?'<details><summary>Which pages</summary>'+i.examples.map(function(e){return '<div><code>'+esc(dec(e))+'</code></div>'}).join('')+'</details>':'')+'</li>'}).join('')||'<li>Nothing.</li>';
 $('fsa-good').innerHTML=(r.good||[]).map(function(g){return '<li>'+esc(g)+'</li>'}).join('');
-$('fsa-slow').innerHTML=(r.slowest&&r.slowest.length)?'<p class="hint" style="margin-top:10px">Slowest pages: '+r.slowest.map(function(x){return esc(x.path)+' ('+x.ms+' ms)'}).join(', ')+'</p>':'';
+$('fsa-slow').innerHTML=(r.slowest&&r.slowest.length)?'<p class="hint" style="margin-top:10px">Slowest pages: '+r.slowest.map(function(x){return esc(dec(x.path))+' ('+x.ms+' ms)'}).join(', ')+'</p>':'';
 if(d.emailRequested){$('fsa-lmsg').textContent='Full report requested for this audit.'}
 dl('crawl_audit_done',{domain:d.domain});}
 f.addEventListener('submit',function(ev){ev.preventDefault();err('');var dom=f.domain.value.trim();if(!dom){err('Enter your website, e.g. example.com');f.domain.focus();return}

@@ -9,7 +9,7 @@ translated by pattern (i18n.py), unknown ones stay in English.
 """
 import json, os, re, sys
 from collections import Counter
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from i18n import crawler_text, label_of, cat_name  # noqa: E402
@@ -318,8 +318,16 @@ def analyze(folder, domain="", lang="en"):
             fam[L("home", "მთავარი") if p == "/" else ("/" + parts[0] + "/" if len(parts) > 1 else L("top-level pages", "პირველი დონის გვერდები"))] += 1
     out["sections"] = fam.most_common(8)
     slow = tables.get("slowest-urls", {}).get("rows", [])
-    out["slowest"] = [{"path": path_of(r.get("url")), "ms": round(float(r.get("requestTime", 0)) * 1000)} for r in slow[:5]]
+    out["slowest"] = [{"path": shown(path_of(r.get("url"))), "ms": round(float(r.get("requestTime", 0)) * 1000)} for r in slow[:5]]
+    for lst in (out["fix"], out["ignore"]):
+        for f in lst:
+            f["examples"] = [shown(x) for x in f.get("examples") or []]
     return out
+
+
+def shown(s):
+    """Percent-encoded paths (e.g. Georgian slugs) as people read them."""
+    return unquote(s) if re.search(r"%[0-9A-Fa-f]{2}", s or "") else s
 
 
 if __name__ == "__main__":

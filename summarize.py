@@ -359,5 +359,7 @@ if psi:
             w(f"- {t} ({n} {L('pages', 'გვერდი')})")
         w("")
 
-open(report_path, "w", encoding="utf-8").write("\n".join(out) + "\n")
+from urllib.parse import unquote  # noqa: E402
+_txt = re.sub(r"`([^`]*%[0-9A-Fa-f]{2}[^`]*)`", lambda m: "`" + unquote(m.group(1)) + "`", "\n".join(out))  # Georgian etc. slugs readable
+open(report_path, "w", encoding="utf-8").write(_txt + "\n")
 print(report_path)
