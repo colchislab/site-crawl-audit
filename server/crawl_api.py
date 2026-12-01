@@ -6,11 +6,14 @@ daily limits, SSRF guard (public hostnames only), progress while crawling, JSON 
 optional email of the full Markdown report (only when SMTP is configured in the env file).
 
 Endpoints (nginx maps https://check.colchislab.com/crawl-api/ -> http://127.0.0.1:8787/):
-  POST /audit            {"domain": "...", "website": ""(honeypot), "key": optional ADMIN_KEY}  -> {"id", "status", "cached"}
+  POST /audit            {"domain": "...", "website": ""(honeypot), "key": optional ADMIN_KEY, "lang": "en"|"ka"}  -> {"id", "status", "cached"}
                          limit: IP_DAILY fresh audits per visitor IP per day; the same IP asking for the same domain again gets its own audit back
-  GET  /audit/<id>       -> {"status", "domain", "progress", "queue", "result"?, "error"?}
-  POST /audit/<id>/email {"email": "...", "consent": true}             -> {"ok": true}
+  GET  /audit/<id>[?lang=ka]            -> {"status", "domain", "progress", "queue", "result"?, "error"?}
+  GET  /audit/<id>/report.md[?lang=ka]  /  report.html[?lang=ka]   full report
+  POST /audit/<id>/email {"email": "...", "consent": true, "lang": "en"|"ka"} -> {"ok": true}
   GET  /health
+Every visible text exists in English and Georgian (lang=ka): results, errors, the email and the report.
+SMTP test without an audit:  python3 crawl_api.py --test-email you@example.com [ka]   (reads /etc/crawl-audit.env)
 Config: environment variables (see crawl-audit.env.example). Addresses (SMTP_FROM, NOTIFY_TO) live only there.
 """
 import hashlib, hmac, ipaddress, json, os, re, secrets, shutil, smtplib, socket, sqlite3, ssl
@@ -18,11 +21,23 @@ import subprocess, sys, threading, time, urllib.request, xml.etree.ElementTree a
 from datetime import datetime, timezone
 from email.message import EmailMessage
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from analyze import analyze  # noqa: E402
+from i18n import message as tr  # noqa: E402
+from report_html import email_parts, md_to_html  # noqa: E402
+
+TEST_MODE = len(sys.argv) > 1 and sys.argv[1] == "--test-email"
+if TEST_MODE:  # run by hand as root: read the same env file systemd uses, touch no data
+    try:
+        for ln in open(os.environ.get("ENV_FILE", "/etc/crawl-audit.env"), encoding="utf-8"):
+            k, sep, v = ln.strip().partition("=")
+            if sep and not k.startswith("#"):
+                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+    except OSError as ex:
+        sys.exit(f"cannot read env file: {ex}")
 
 E = os.environ.get
 DATA = E("DATA_DIR", "/var/lib/crawl-audit")
@@ -39,9 +54,11 @@ ORIGINS = [o.strip() for o in E("ALLOWED_ORIGINS", "https://colchislab.com,https
 SALT = E("IP_SALT", "change-me")
 KEEP_DAYS = int(E("KEEP_DAYS", "30"))
 PAGE_URL = E("PAGE_URL", "https://colchislab.com/full-site-audit/")
+PAGE_URL_KA = E("PAGE_URL_KA", "https://colchislab.com/ka/saitis-sruli-auditi/")
+API_URL = E("PUBLIC_API_URL", "https://check.colchislab.com/crawl-api")
+EMAIL_TRIES = 3
 UA = f"Mozilla/5.0 (compatible; ColchisLabSiteAudit/1.0; +{PAGE_URL})"
 PORT = int(E("PORT", "8787"))
-os.makedirs(DATA, exist_ok=True)
 DB = os.path.join(DATA, "audits.sqlite")
 lock = threading.Lock()
 wake = threading.Event()
@@ -54,13 +71,23 @@ def db():
     return c
 
 
-with db() as c:
-    c.execute("""CREATE TABLE IF NOT EXISTS audits(id TEXT PRIMARY KEY, domain TEXT, day TEXT, ip TEXT, status TEXT,
-      progress INTEGER DEFAULT 0, total INTEGER DEFAULT 0, created REAL, started REAL, finished REAL, error TEXT,
-      email TEXT, emailed INTEGER DEFAULT 0, result TEXT)""")
-    c.execute("CREATE INDEX IF NOT EXISTS d ON audits(domain, day)")
-    # a crash or restart leaves 'running' rows behind: requeue them
-    c.execute("UPDATE audits SET status='queued', progress=0 WHERE status='running'")
+def init_db():
+    os.makedirs(DATA, exist_ok=True)
+    with db() as c:
+        c.execute("""CREATE TABLE IF NOT EXISTS audits(id TEXT PRIMARY KEY, domain TEXT, day TEXT, ip TEXT, status TEXT,
+          progress INTEGER DEFAULT 0, total INTEGER DEFAULT 0, created REAL, started REAL, finished REAL, error TEXT,
+          email TEXT, emailed INTEGER DEFAULT 0, result TEXT)""")
+        c.execute("CREATE INDEX IF NOT EXISTS d ON audits(domain, day)")
+        have = {r[1] for r in c.execute("PRAGMA table_info(audits)")}
+        for col, ddl in (("lang", "TEXT DEFAULT 'en'"), ("result_ka", "TEXT"), ("email_tries", "INTEGER DEFAULT 0"), ("email_error", "TEXT")):
+            if col not in have:
+                c.execute(f"ALTER TABLE audits ADD COLUMN {col} {ddl}")
+        # a crash or restart leaves 'running' rows behind: requeue them
+        c.execute("UPDATE audits SET status='queued', progress=0 WHERE status='running'")
+
+
+if not TEST_MODE:
+    init_db()
 
 
 def today():
@@ -182,55 +209,107 @@ def run_one(row):
         p.wait(timeout=30)
         if not os.path.exists(os.path.join(work, "crawl.json")):
             raise RuntimeError("The crawl did not finish (timeout or the site stopped answering).")
-        res = analyze(work, fhost)
+        res = analyze(work, fhost, "en")
         res["cap"] = MAX_PAGES
-        try:  # Markdown report for email (generic summarize.py in the same folder)
-            subprocess.run([sys.executable, "-I", os.path.join(HERE, "summarize.py"), work, os.path.join(work, "AUDIT-REPORT.md")],
-                           timeout=120, check=False, capture_output=True)
-        except Exception:
-            pass
-        mdp = os.path.join(work, "AUDIT-REPORT.md")
-        if os.path.exists(mdp):
-            md = open(mdp, encoding="utf-8").read().split("\n", 1)
-            open(mdp, "w", encoding="utf-8").write(f"# Site audit: {fhost} ({today()})\n" + (md[1] if len(md) > 1 else ""))
+        res_ka = analyze(work, fhost, "ka")
+        res_ka["cap"] = MAX_PAGES
+        for lang, head in (("en", f"# Site audit: {fhost} ({today()})\n"), ("ka", f"# საიტის აუდიტი: {fhost} ({today()})\n")):
+            mdp = report_path(aid, lang, "md")
+            try:  # full Markdown report (generic summarize.py in the same folder)
+                subprocess.run([sys.executable, "-I", os.path.join(HERE, "summarize.py"), work, mdp, lang],
+                               timeout=120, check=False, capture_output=True)
+            except Exception:
+                pass
+            if os.path.exists(mdp):
+                md = open(mdp, encoding="utf-8").read().split("\n", 1)
+                open(mdp, "w", encoding="utf-8").write(head + (md[1] if len(md) > 1 else ""))
         try:
             os.remove(os.path.join(work, "crawl.txt"))
         except OSError:
             pass
-        set_row(aid, status="done", finished=time.time(), progress=res.get("pages", 0), result=json.dumps(res))
+        set_row(aid, status="done", finished=time.time(), progress=res.get("pages", 0), result=json.dumps(res),
+                result_ka=json.dumps(res_ka, ensure_ascii=False))
         maybe_email(aid)
     except Exception as e:  # noqa: BLE001
         set_row(aid, status="failed", finished=time.time(), error=str(e)[:300] or "Unexpected error")
 
 
-def maybe_email(aid):
-    """Send the full report to the visitor (Bcc us). Only when SMTP_* is set in the env file."""
+def report_path(aid, lang, ext="md"):
+    return os.path.join(DATA, "runs", aid, "AUDIT-REPORT" + (".ka" if lang == "ka" else "") + "." + ext)
+
+
+def report_md(aid, lang):
+    """The full Markdown report in that language (English if the Georgian one is missing, e.g. older audits)."""
+    for p in (report_path(aid, lang), report_path(aid, "en")):
+        if os.path.exists(p):
+            return open(p, encoding="utf-8").read()
+    return None
+
+
+def smtp_send(msg):
     host = E("SMTP_HOST")
-    if not host:
-        return
-    with lock, db() as c:
-        r = c.execute("SELECT * FROM audits WHERE id=?", (aid,)).fetchone()
-    if not r or not r["email"] or r["emailed"] or r["status"] != "done":
-        return
-    md_path = os.path.join(DATA, "runs", aid, "AUDIT-REPORT.md")
-    md = open(md_path, encoding="utf-8").read() if os.path.exists(md_path) else "(report missing)"
+    port = int(E("SMTP_PORT", "465"))
+    pw = E("SMTP_PASS", "")
+    if host.endswith("gmail.com") or host.endswith("googlemail.com"):
+        pw = pw.replace(" ", "")  # Google shows app passwords as "abcd efgh ijkl mnop"
+    if port == 587:
+        with smtplib.SMTP(host, port, timeout=30) as s:
+            s.starttls(context=ssl.create_default_context())
+            s.login(E("SMTP_USER", ""), pw)
+            s.send_message(msg)
+    else:
+        with smtplib.SMTP_SSL(host, port, timeout=30, context=ssl.create_default_context()) as s:
+            s.login(E("SMTP_USER", ""), pw)
+            s.send_message(msg)
+
+
+def build_email(to, domain, result, lang, aid=None):
+    page = (PAGE_URL_KA if lang == "ka" else PAGE_URL)
+    links = {"page": f"{page}?id={aid}", "md": f"{API_URL}/audit/{aid}/report.md" + ("?lang=ka" if lang == "ka" else "")} if aid else {}
+    subject, text, html_body = email_parts(domain, result, lang, links)
     msg = EmailMessage()
-    msg["From"] = E("SMTP_FROM", "")
-    msg["To"] = r["email"]
+    msg["From"] = E("SMTP_FROM", "") or E("SMTP_USER", "")
+    msg["To"] = to
     if E("NOTIFY_TO"):
         msg["Bcc"] = E("NOTIFY_TO")
         msg["Reply-To"] = E("NOTIFY_TO")
-    msg["Subject"] = f"Your full site audit: {r['domain']}"
-    msg.set_content(f"Hi,\n\nHere is the full crawl audit for {r['domain']} (attached as a Markdown file; it opens in any text editor).\n"
-                    f"Results page: {PAGE_URL}?id={aid}\n\nWant a hand fixing anything? Just reply to this email.\n\nColchis Lab\n{PAGE_URL}\n")
-    msg.add_attachment(md.encode("utf-8"), maintype="text", subtype="markdown", filename=f"site-audit-{r['domain']}.md")
+    msg["Subject"] = subject
+    msg.set_content(text)
+    msg.add_alternative(html_body, subtype="html")
+    md = report_md(aid, lang) if aid else None
+    if md:
+        title = ("საიტის აუდიტი: " if lang == "ka" else "Site audit: ") + domain
+        msg.add_attachment(md_to_html(md, title, lang).encode("utf-8"), maintype="text", subtype="html",
+                           filename=f"site-audit-{domain}{'-ka' if lang == 'ka' else ''}.html")
+    return msg
+
+
+def maybe_email(aid):
+    """Send the report to the visitor (Bcc us), in the language of the page they used.
+    Only when SMTP_* is set in the env file. A failed send is retried by the worker (EMAIL_TRIES in total)."""
+    if not E("SMTP_HOST"):
+        return
+    with lock, db() as c:
+        r = c.execute("SELECT * FROM audits WHERE id=?", (aid,)).fetchone()
+        if not r or not r["email"] or r["emailed"] or r["status"] != "done" or (r["email_tries"] or 0) >= EMAIL_TRIES:
+            return
+        c.execute("UPDATE audits SET email_tries=COALESCE(email_tries,0)+1 WHERE id=?", (aid,))  # claim it (no double send)
+    send_lang, raw = ("ka", r["result_ka"]) if r["lang"] == "ka" and r["result_ka"] else ("en", r["result"])
     try:
-        with smtplib.SMTP_SSL(host, int(E("SMTP_PORT", "465")), timeout=30) as s:
-            s.login(E("SMTP_USER", ""), E("SMTP_PASS", ""))
-            s.send_message(msg)
-        set_row(aid, emailed=1)
+        smtp_send(build_email(r["email"], r["domain"], json.loads(raw or "{}"), send_lang, aid))
+        set_row(aid, emailed=1, email_error=None)
+        print(f"email sent: {aid} {r['domain']} ({send_lang})", flush=True)
     except Exception as e:  # noqa: BLE001
-        set_row(aid, error=("email failed: " + str(e))[:300])
+        set_row(aid, email_error=str(e)[:300])
+        print(f"email failed: {aid} {r['domain']}: {e}", flush=True)
+
+
+def retry_emails():
+    with lock, db() as c:
+        ids = [x["id"] for x in c.execute("SELECT id FROM audits WHERE status='done' AND email IS NOT NULL AND emailed=0 "
+                                          "AND COALESCE(email_tries,0) BETWEEN 1 AND ?", (EMAIL_TRIES - 1,))]
+    for aid in ids:
+        maybe_email(aid)
 
 
 def cleanup():
@@ -243,11 +322,17 @@ def cleanup():
 
 
 def worker():
-    last_clean = 0
+    last_clean = last_retry = 0
     while True:
         if time.time() - last_clean > 3600:
             cleanup()
             last_clean = time.time()
+        if E("SMTP_HOST") and time.time() - last_retry > 600:
+            last_retry = time.time()
+            try:
+                retry_emails()
+            except Exception as e:  # noqa: BLE001
+                print(f"email retry failed: {e}", flush=True)
         with lock, db() as c:
             row = c.execute("SELECT * FROM audits WHERE status='queued' ORDER BY created LIMIT 1").fetchone()
         if row:
@@ -257,17 +342,17 @@ def worker():
             wake.clear()
 
 
-def public_view(r):
+def public_view(r, lang="en"):
     out = {"id": r["id"], "domain": r["domain"], "status": r["status"], "progress": r["progress"], "total": r["total"] or MAX_PAGES,
            "emailRequested": bool(r["email"]), "emailed": bool(r["emailed"]), "smtp": bool(E("SMTP_HOST"))}
     if r["status"] == "queued":
         with db() as c:
             out["queue"] = c.execute("SELECT COUNT(*) FROM audits WHERE status IN ('queued','running') AND created < ?", (r["created"],)).fetchone()[0]
     if r["status"] == "done" and r["result"]:
-        out["result"] = json.loads(r["result"])
+        out["result"] = json.loads(r["result_ka"] if lang == "ka" and r["result_ka"] else r["result"])
         out["finished"] = datetime.fromtimestamp(r["finished"], timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     if r["status"] == "failed":
-        out["error"] = r["error"]
+        out["error"] = tr(r["error"], lang)
     return out
 
 
@@ -286,7 +371,9 @@ class H(BaseHTTPRequestHandler):
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
     def send(self, code, obj):
-        b = json.dumps(obj).encode()
+        if "error" in obj and code >= 400:
+            obj["error"] = tr(obj["error"], self.lang())
+        b = json.dumps(obj, ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "no-store")
@@ -311,23 +398,40 @@ class H(BaseHTTPRequestHandler):
         self.cors()
         self.end_headers()
 
+    def lang(self):
+        """Language of the page asking: ?lang=ka, or "lang" in the JSON body."""
+        q = parse_qs(urlparse(self.path).query).get("lang", [""])[0]
+        b = getattr(self, "_body", None) or {}
+        return "ka" if (q or b.get("lang")) == "ka" else "en"
+
     def parts(self):
         return [p for p in urlparse(self.path).path.split("/") if p and p != "crawl-api"]
 
     def do_GET(self):
+        self._body = None
         pp = self.parts()
         if pp == ["health"]:
             with db() as c:
                 q = c.execute("SELECT COUNT(*) FROM audits WHERE status IN ('queued','running')").fetchone()[0]
-            return self.send(200, {"ok": True, "queue": q, "crawler": os.path.exists(CRAWLER), "maxPages": MAX_PAGES})
-        if len(pp) == 3 and pp[0] == "audit" and pp[2] == "report.md" and re.fullmatch(r"[A-Za-z0-9_-]{16,40}", pp[1]):
-            mdp = os.path.join(DATA, "runs", pp[1], "AUDIT-REPORT.md")
-            if not os.path.exists(mdp):
+            return self.send(200, {"ok": True, "queue": q, "crawler": os.path.exists(CRAWLER), "maxPages": MAX_PAGES,
+                                   "smtp": bool(E("SMTP_HOST")), "langs": ["en", "ka"]})
+        if len(pp) == 3 and pp[0] == "audit" and pp[2] in ("report.md", "report.html") and re.fullmatch(r"[A-Za-z0-9_-]{16,40}", pp[1]):
+            lang = self.lang()
+            md = report_md(pp[1], lang)
+            if md is None:
                 return self.send(404, {"error": "Not found"})
-            b = open(mdp, "rb").read()
+            if pp[2] == "report.html":
+                with db() as c:
+                    r = c.execute("SELECT domain FROM audits WHERE id=?", (pp[1],)).fetchone()
+                dom = r["domain"] if r else ""
+                b = md_to_html(md, ("საიტის აუდიტი: " if lang == "ka" else "Site audit: ") + dom, lang).encode("utf-8")
+                ctype, disp = "text/html; charset=utf-8", "inline"
+            else:
+                b = md.encode("utf-8")
+                ctype, disp = "text/markdown; charset=utf-8", f'attachment; filename="site-audit-{pp[1][:8]}{"-ka" if lang == "ka" else ""}.md"'
             self.send_response(200)
-            self.send_header("Content-Type", "text/markdown; charset=utf-8")
-            self.send_header("Content-Disposition", f'attachment; filename="site-audit-{pp[1][:8]}.md"')
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Disposition", disp)
             self.send_header("X-Robots-Tag", "noindex")
             self.cors()
             self.send_header("Content-Length", str(len(b)))
@@ -336,12 +440,14 @@ class H(BaseHTTPRequestHandler):
         if len(pp) == 2 and pp[0] == "audit" and re.fullmatch(r"[A-Za-z0-9_-]{16,40}", pp[1]):
             with db() as c:
                 r = c.execute("SELECT * FROM audits WHERE id=?", (pp[1],)).fetchone()
-            return self.send(200, public_view(r)) if r else self.send(404, {"error": "Not found"})
+            return self.send(200, public_view(r, self.lang())) if r else self.send(404, {"error": "Not found"})
         self.send(404, {"error": "Not found"})
 
     def do_POST(self):
         pp = self.parts()
-        b = self.body()
+        b = self._body = self.body()
+        if not isinstance(b, dict):
+            b = self._body = {}
         if pp == ["audit"]:
             if b.get("website"):  # honeypot
                 return self.send(200, {"id": secrets.token_urlsafe(16), "status": "queued"})
@@ -375,8 +481,8 @@ class H(BaseHTTPRequestHandler):
                 return self.send(400, {"error": err})
             aid = secrets.token_urlsafe(16)
             with lock, db() as c:
-                c.execute("INSERT INTO audits(id,domain,day,ip,status,created,total) VALUES(?,?,?,?,?,?,?)",
-                          (aid, host, day, ip, "queued", time.time(), MAX_PAGES))
+                c.execute("INSERT INTO audits(id,domain,day,ip,status,created,total,lang) VALUES(?,?,?,?,?,?,?,?)",
+                          (aid, host, day, ip, "queued", time.time(), MAX_PAGES, self.lang()))
             wake.set()
             return self.send(200, {"id": aid, "status": "queued", "cached": False})
         if len(pp) == 3 and pp[0] == "audit" and pp[2] == "email":
@@ -386,12 +492,37 @@ class H(BaseHTTPRequestHandler):
             with lock, db() as c:
                 if not c.execute("SELECT id FROM audits WHERE id=?", (pp[1],)).fetchone():
                     return self.send(404, {"error": "Not found"})
-                c.execute("UPDATE audits SET email=? WHERE id=?", (em, pp[1]))
+                # one report email per audit: once sent, the address can't be changed (nobody can use us to mail strangers)
+                c.execute("UPDATE audits SET email=?, lang=?, email_tries=0 WHERE id=? AND emailed=0", (em, self.lang(), pp[1]))
             threading.Thread(target=maybe_email, args=(pp[1],), daemon=True).start()
             return self.send(200, {"ok": True, "smtp": bool(E("SMTP_HOST"))})
         self.send(404, {"error": "Not found"})
 
 
+def test_email(to, lang="en"):
+    """Send a sample report email with the configured SMTP settings (no audit, no database)."""
+    if not E("SMTP_HOST"):
+        sys.exit("SMTP_HOST is not set in the env file.")
+    sample = {"pages": 297, "minutes": 2.6, "status": {"200": 293, "301": 4}, "sitemap": {"found": True, "urls": 274, "orphans": 10},
+              "scores": {"overall": 8.4, "label": "კარგი" if lang == "ka" else "Good", "categories": []},
+              "fix": [{"prio": 1, "title": "SMTP OK" if lang != "ka" else "SMTP მუშაობს",
+                       "advice": "This is a test email from the crawl audit server." if lang != "ka" else "ეს სატესტო წერილია აუდიტის სერვერიდან.",
+                       "examples": []}], "ignore": [], "good": []}
+    msg = build_email(to, "example.com", sample, lang)
+    smtp_send(msg)
+    print(f"OK: test email sent to {to} from {msg['From']} via {E('SMTP_HOST')}:{E('SMTP_PORT', '465')}")
+
+
 if __name__ == "__main__":
+    if TEST_MODE:
+        if len(sys.argv) < 3:
+            sys.exit("usage: crawl_api.py --test-email you@example.com [ka]")
+        try:
+            test_email(sys.argv[2], "ka" if len(sys.argv) > 3 and sys.argv[3] == "ka" else "en")
+        except smtplib.SMTPAuthenticationError as e:
+            sys.exit(f"LOGIN FAILED ({e.smtp_code}): check SMTP_USER and the app password. {e.smtp_error.decode(errors='replace')[:200]}")
+        except Exception as e:  # noqa: BLE001
+            sys.exit(f"FAILED: {e}")
+        sys.exit(0)
     threading.Thread(target=worker, daemon=True).start()
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

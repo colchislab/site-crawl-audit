@@ -8,7 +8,7 @@ REPO="https://raw.githubusercontent.com/colchislab/site-crawl-audit/${REF:-main}
 APP=/opt/crawl-audit; DATA=/var/lib/crawl-audit; ENVF=/etc/crawl-audit.env
 echo "== 1/6 files"
 mkdir -p "$APP/bin" "$DATA"
-for f in server/crawl_api.py server/analyze.py summarize.py; do curl -fsSL "$REPO/$f" -o "$APP/$(basename $f)"; done
+for f in server/crawl_api.py server/analyze.py server/i18n.py server/report_html.py summarize.py; do curl -fsSL "$REPO/$f" -o "$APP/$(basename $f)"; done
 python3 -c 'import sys; assert sys.version_info >= (3, 9), "python 3.9+ needed"'
 echo "== 2/6 SiteOne Crawler (Linux $(uname -m), latest release)"
 # remove a binary built for another CPU (e.g. x64 on an ARM server)
@@ -45,13 +45,17 @@ KEEP_DAYS=30
 ALLOWED_ORIGINS=https://colchislab.com,https://www.colchislab.com
 PAGE_URL=https://colchislab.com/full-site-audit/
 IP_SALT=$(head -c 24 /dev/urandom | base64 | tr -dc A-Za-z0-9)
-# Optional: send the full report by email automatically (SMTP over SSL, e.g. smtp.zoho.eu:465).
+PAGE_URL_KA=https://colchislab.com/ka/saitis-sruli-auditi/
+# Optional: email the report to the visitor automatically (SMTP over SSL on 465, or STARTTLS on 587).
+# Google Workspace / Gmail: SMTP_HOST=smtp.gmail.com, SMTP_PORT=465, SMTP_USER=your full address,
+# SMTP_PASS=a Google app password (myaccount.google.com/apppasswords, needs 2-Step Verification).
+# Test without an audit:  python3 /opt/crawl-audit/crawl_api.py --test-email you@example.com
 # SMTP_HOST=
 # SMTP_PORT=465
 # SMTP_USER=
 # SMTP_PASS=
-# SMTP_FROM=
-# NOTIFY_TO=
+# SMTP_FROM=Your Name <you@example.com>
+# NOTIFY_TO=you@example.com
 ENV
   chmod 600 "$ENVF"
 fi
@@ -59,6 +63,8 @@ fi
 sed -i 's/^IP_DAILY=.*/IP_DAILY=1/' "$ENVF"
 grep -q '^OWN_DOMAINS=' "$ENVF" || echo "OWN_DOMAINS=${OWN_DOMAINS:-colchislab.com,squarecosts.com,datvale.ge,sportinfo.ge}" >> "$ENVF"
 grep -q '^OWN_DAILY=' "$ENVF" || echo "OWN_DAILY=3" >> "$ENVF"
+grep -q '^PAGE_URL_KA=' "$ENVF" || echo "PAGE_URL_KA=${PAGE_URL_KA:-https://colchislab.com/ka/saitis-sruli-auditi/}" >> "$ENVF"
+rm -rf "$APP/__pycache__"
 echo "== 4/6 systemd"
 cat > /etc/systemd/system/crawl-audit.service <<UNIT
 [Unit]
