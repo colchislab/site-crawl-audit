@@ -68,7 +68,7 @@ def md_to_html(md, title, lang="en"):
     close_lists()
     if in_table:
         out.append("</table></div>")
-    foot = ("ანგარიში შექმნა Colchis Lab-ის საიტის სრულმა აუდიტმა: " if lang == "ka" else "Report by the Colchis Lab full site crawl audit: ")
+    foot = ("ანგარიში შექმნა Colchis Lab-ის მთელი საიტის აუდიტმა: " if lang == "ka" else "Report by the Colchis Lab full site crawl audit: ")
     return f"""<!doctype html>
 <html lang="{'ka' if lang == 'ka' else 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>{html.escape(title)}</title>
