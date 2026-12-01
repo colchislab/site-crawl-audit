@@ -307,7 +307,7 @@ def maybe_email(aid):
 def retry_emails():
     with lock, db() as c:
         ids = [x["id"] for x in c.execute("SELECT id FROM audits WHERE status='done' AND email IS NOT NULL AND emailed=0 "
-                                          "AND COALESCE(email_tries,0) BETWEEN 1 AND ?", (EMAIL_TRIES - 1,))]
+                                          "AND COALESCE(email_tries,0) < ?", (EMAIL_TRIES,))]  # also mails a restart interrupted
     for aid in ids:
         maybe_email(aid)
 

@@ -123,8 +123,8 @@ def email_parts(domain, r, lang="en", links=None):
             t.append(f"   - {x}")
     if not fixes:
         t.append(L("Nothing important to fix. Nice work.", "მნიშვნელოვანი გასასწორებელი არაფერია. კარგი საქმეა."))
-    t += ["", L("The full report (every page, every issue) is attached as an HTML file: open it in any browser.",
-                "სრული ანგარიში (ყველა გვერდი, ყველა პრობლემა) მიმაგრებულია HTML ფაილად: გახსენით ნებისმიერ ბრაუზერში.")]
+    t += ["", L("The detailed report (all issues, with page lists) is attached as an HTML file: open it in any browser.",
+                "დეტალური ანგარიში (ყველა პრობლემა, გვერდების სიებით) მიმაგრებულია HTML ფაილად: გახსენით ნებისმიერ ბრაუზერში.")]
     if links.get("page"):
         t.append(L(f"Results page: {links['page']}", f"შედეგების გვერდი: {links['page']}"))
     if links.get("md"):
@@ -185,8 +185,8 @@ def email_parts(domain, r, lang="en", links=None):
 {('<p style="color:' + MUTED + ';font-size:14px">' + e(L(f"+ {more} more in the attached report.", f"+ კიდევ {more} მიმაგრებულ ანგარიშში.")) + '</p>') if more > 0 else ''}
 </td></tr>
 <tr><td style="background:#fff;border:1px solid {LINE};border-radius:16px;padding:18px 22px">
-<p style="margin:0 0 12px">{e(L("The full report (every page, every issue) is attached as an HTML file. Open it in any browser or forward it to your developer.",
-                                "სრული ანგარიში (ყველა გვერდი, ყველა პრობლემა) მიმაგრებულია HTML ფაილად. გახსენით ნებისმიერ ბრაუზერში ან გადაუგზავნეთ დეველოპერს."))}</p>
+<p style="margin:0 0 12px">{e(L("The detailed report (all issues, with page lists) is attached as an HTML file. Open it in any browser or forward it to your developer.",
+                                "დეტალური ანგარიში (ყველა პრობლემა, გვერდების სიებით) მიმაგრებულია HTML ფაილად. გახსენით ნებისმიერ ბრაუზერში ან გადაუგზავნეთ დეველოპერს."))}</p>
 {btn}{md}
 <p style="margin:14px 0 0">{e(L("Want a hand fixing anything? Just reply to this email and tell us what matters most. We reply with what's worth fixing first and a fixed price.",
                                "გჭირდებათ დახმარება გასწორებაში? უბრალოდ უპასუხეთ ამ წერილს და მოგვწერეთ, რა არის თქვენთვის მთავარი. გიპასუხებთ, რისი გასწორება ღირს პირველ რიგში და რა ეღირება."))}</p>
